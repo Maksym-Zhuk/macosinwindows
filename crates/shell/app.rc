@@ -1,0 +1,25 @@
+// Resource 1 is the icon GPUI gives its windows; the same one is the program's
+// icon in the dock, the Start menu and Task Manager.
+1 ICON "../../assets/app.ico"
+
+1 VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "macosinwindows"
+            VALUE "ProductName", "macosinwindows"
+            VALUE "InternalName", "macosinwindows"
+            VALUE "OriginalFilename", "macosinwindows.exe"
+            VALUE "FileVersion", "0.1.0"
+            VALUE "ProductVersion", "0.1.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 0x04B0
+    END
+END
