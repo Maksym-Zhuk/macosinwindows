@@ -78,6 +78,24 @@ fn place(surface: SurfaceHandle, bounds: Bounds<Pixels>, cx: &App) {
         .detach();
 }
 
+/// Like [`place`], for a window that draws its own panel: no rounding by DWM,
+/// so no shadow or frame around the empty room above the panel.
+fn place_square(surface: SurfaceHandle, bounds: Bounds<Pixels>, cx: &App) {
+    cx.foreground_executor()
+        .spawn(async move {
+            let result = surface.apply_bar(
+                bounds.origin.x.into(),
+                bounds.origin.y.into(),
+                bounds.size.width.into(),
+                bounds.size.height.into(),
+            );
+            if let Err(error) = result {
+                tracing::warn!(%error, "cannot style a shell window");
+            }
+        })
+        .detach();
+}
+
 /// Like [`place`], for a window that has just been created.
 fn prepare_surface(
     window: &gpui::Window,
@@ -129,6 +147,9 @@ pub fn open(
     };
     cx.open_window(options, move |window, cx| {
         let surface = prepare_surface(window, bounds, cx);
+        if let Some(surface) = surface.filter(|_| config.magnification) {
+            place_square(surface, bounds, cx);
+        }
         let view =
             cx.new(|cx| view::DockView::new(config, config_path, area, surface, desktop, cx));
         cx.update_default_global(|shell: &mut Shell, _| shell.dock = Some(view.downgrade()));

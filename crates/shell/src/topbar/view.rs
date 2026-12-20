@@ -852,7 +852,6 @@ impl TopBarView {
     }
 
     fn right_side(&self, cx: &mut Context<Self>) -> Div {
-        let dots = self.desktop_dots(cx);
         let tray_cells = self.tray_cells(cx);
         let status = self.system.read(cx).status.clone();
         let bar: TopBarConfig = cx.global::<Resources>().config.topbar.clone();
@@ -966,7 +965,6 @@ impl TopBarView {
         div()
             .flex()
             .items_center()
-            .children(dots)
             .children(tray_cells)
             .children(layout)
             .children(bluetooth)
@@ -983,6 +981,18 @@ impl Render for TopBarView {
         crate::pointer::forget_if_left(window, cx);
         let left = self.left_side(cx);
         let right = self.right_side(cx);
+        // The desktops sit in the middle of the bar, whatever the sides hold.
+        let middle = self.desktop_dots(cx).map(|dots| {
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(dots)
+        });
         let theme = cx.global::<ui::Theme>();
 
         div()
@@ -1000,6 +1010,7 @@ impl Render for TopBarView {
             .text_color(theme.text)
             .on_click(cx.listener(|this, _, _, cx| this.close_popup(cx)))
             .child(left)
+            .children(middle)
             .child(right)
     }
 }

@@ -201,6 +201,7 @@ pub enum Setting {
     Autostart,
     HideTaskbar,
     ConfigFile,
+    Restart,
     Theme,
     Accent,
     Panels,
@@ -254,6 +255,7 @@ impl Setting {
             Autostart,
             HideTaskbar,
             ConfigFile,
+            Restart,
             Theme,
             Accent,
             Panels,
@@ -301,7 +303,7 @@ impl Setting {
     pub fn page(self) -> Page {
         use Setting::*;
         match self {
-            Language | Autostart | HideTaskbar | ConfigFile => Page::General,
+            Language | Autostart | HideTaskbar | ConfigFile | Restart => Page::General,
             Theme | Accent | Panels | Animations => Page::Appearance,
             DockIconSize | DockSlot | DockMargin | DockPosition | DockAutoHide | DockMonitor
             | DockBin | DockThumbnails | DockMagnify | DockMagnified | DockMagnifySpeed
@@ -327,6 +329,7 @@ impl Setting {
             Autostart => text.autostart,
             HideTaskbar => text.hide_taskbar,
             ConfigFile => "config.toml",
+            Restart => text.restart_name,
             Theme => text.shell_theme,
             Accent => text.accent,
             Panels => text.panels_look,

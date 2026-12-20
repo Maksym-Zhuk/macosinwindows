@@ -14,6 +14,9 @@ use std::time::Duration;
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::{
+    GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_TIME_CRITICAL,
+};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT,
     KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, SendInput, VIRTUAL_KEY, VK_BACK, VK_CONTROL, VK_DELETE,
@@ -22,9 +25,14 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_Q, VK_RETURN, VK_RIGHT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetMessageW, HC_ACTION, KBDLLHOOKSTRUCT, MSG,
-    SetWindowsHookExW, WH_KEYBOARD_LL, WM_KEYDOWN, WM_SYSKEYDOWN,
+    CallNextHookEx, DispatchMessageW, GetMessageW, HC_ACTION, HHOOK, KBDLLHOOKSTRUCT, MSG,
+    SetTimer, SetWindowsHookExW, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_KEYDOWN, WM_SYSKEYDOWN,
+    WM_TIMER,
 };
+
+/// Windows drops a low-level hook that answers too slowly (a busy machine is
+/// enough) without telling anyone, so the hook is put in again this often.
+const REINSTALL_MS: u32 = 5_000;
 
 /// Marks the keys the shell injects itself, so the hook lets them through.
 const OWN_INPUT: usize = 0x6d61_6369;
@@ -393,15 +401,31 @@ fn run_hook(capture_win: bool, bindings: Vec<Option<Binding>>) {
     // SAFETY: the hook procedure is a `'static` function, and this thread pumps
     // messages for as long as the hook is installed.
     unsafe {
-        let hook = GetModuleHandleW(None).and_then(|module| {
-            SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), Some(module.into()), 0)
-        });
-        if let Err(error) = hook {
-            tracing::error!(%error, "cannot install the keyboard hook");
-            return;
-        }
+        // A slow thread is what makes Windows drop the hook.
+        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+        let install = || {
+            GetModuleHandleW(None).and_then(|module| {
+                SetWindowsHookExW(WH_KEYBOARD_LL, Some(on_key), Some(module.into()), 0)
+            })
+        };
+        let mut hook: HHOOK = match install() {
+            Ok(hook) => hook,
+            Err(error) => {
+                tracing::error!(%error, "cannot install the keyboard hook");
+                return;
+            }
+        };
+        SetTimer(None, 0, REINSTALL_MS, None);
         let mut message = MSG::default();
         while GetMessageW(&mut message, None, 0, 0).0 > 0 {
+            if message.message == WM_TIMER {
+                // The new hook first, so no key falls in a gap.
+                if let Ok(fresh) = install() {
+                    let _ = UnhookWindowsHookEx(hook);
+                    hook = fresh;
+                }
+                continue;
+            }
             DispatchMessageW(&message);
         }
     }

@@ -22,7 +22,7 @@ use super::layout::{Layout, PADDING, SEPARATOR};
 use super::magnify;
 use super::previews::{self, Card, Content, PreviewsView};
 use super::rows::{Rows, Slot};
-use super::{Area, menu, peek, place, presence, tooltip};
+use super::{Area, menu, peek, place, place_square, presence, tooltip};
 use crate::desktop::Desktop;
 use crate::menu::{Closed, Placement};
 use crate::{launcher, overview, screens, shell, strings};
@@ -775,7 +775,12 @@ impl DockView {
                         .spawn(async move { surface.reframe(x, y, width, height) })
                         .detach();
                 } else {
-                    place(surface, Bounds::new(gpui::point(px(x), px(y)), size), cx);
+                    let bounds = Bounds::new(gpui::point(px(x), px(y)), size);
+                    if self.config.magnification {
+                        place_square(surface, bounds, cx);
+                    } else {
+                        place(surface, bounds, cx);
+                    }
                 }
             }
         }
@@ -2144,6 +2149,7 @@ impl DockView {
         });
 
         let (hover_bg, pressed_bg) = (theme.hover_bg, theme.pressed_bg);
+        let magnifying = self.config.magnification;
         // The dragged icon fades when letting go would unpin it.
         let removing = self.drag.as_ref().is_some_and(|drag| {
             drag.key.as_str() == id.as_ref() && self.leaves_the_dock(drag.position)
@@ -2185,9 +2191,22 @@ impl DockView {
             .rounded(theme.radius_button)
             .border_2()
             .border_color(outline)
-            .when_active(state == State::Active, hover_bg)
-            .hover(move |style| style.bg(hover_bg))
-            .active(move |style| style.bg(pressed_bg))
+            // A highlight would grow with the icon out of the panel.
+            .when_active(state == State::Active && !magnifying, hover_bg)
+            .hover(move |style| {
+                if magnifying {
+                    style
+                } else {
+                    style.bg(hover_bg)
+                }
+            })
+            .active(move |style| {
+                if magnifying {
+                    style
+                } else {
+                    style.bg(pressed_bg)
+                }
+            })
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 this.hover(slot, *hovered, cx);
             }))

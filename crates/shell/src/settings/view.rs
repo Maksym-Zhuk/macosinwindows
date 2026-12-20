@@ -789,6 +789,11 @@ impl SettingsView {
                     .on_click(cx.listener(|this, _, _, cx| this.open_config(cx)));
                 Self::row(theme, "config.toml", None, open)
             }
+            Setting::Restart => {
+                let restart = choice(theme, "restart-shell", text.restart_button, false)
+                    .on_click(cx.listener(|_, _, _, cx| crate::restart(cx)));
+                Self::row(theme, text.restart_name, None, restart)
+            }
             Setting::Theme => self.choose(
                 theme,
                 setting,

@@ -93,6 +93,8 @@ strings! {
     autostart: "Запускати разом із Windows", "Start with Windows";
     hide_taskbar: "Ховати панель завдань Windows", "Hide the Windows taskbar";
     open_config: "Відкрити config.toml", "Open config.toml";
+    restart_name: "Перезапуск оболонки", "Restart the shell";
+    restart_button: "Перезапустити", "Restart";
     icon_size: "Розмір значків", "Icon size";
     slot_size: "Крок значків", "Icon spacing";
     dock_margin: "Відступ від краю", "Gap from the edge";

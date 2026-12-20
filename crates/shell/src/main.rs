@@ -40,6 +40,21 @@ use gpui_platform::application;
 
 /// Hides the system taskbar while the shell runs.
 const REPLACE_TASKBAR: &str = "--replace-taskbar";
+/// Given to the new shell by the old one, which is about to quit.
+const RESTARTED: &str = "--restarted";
+/// 200 ms each: how long a restarted shell waits for the old one to exit.
+const RESTART_WAIT_TRIES: u32 = 50;
+
+/// Starts a new shell and quits this one. Quitting restores the taskbar, and
+/// the new shell hides it again if the settings say so.
+pub fn restart(cx: &mut App) {
+    match std::env::current_exe()
+        .and_then(|exe| std::process::Command::new(exe).arg(RESTARTED).spawn())
+    {
+        Ok(_) => cx.quit(),
+        Err(error) => tracing::error!(%error, "cannot restart the shell"),
+    }
+}
 /// Puts the taskbar back and exits; for use after a crash or a kill.
 const RESTORE_TASKBAR: &str = "--restore-taskbar";
 
@@ -120,6 +135,7 @@ fn main() -> Result<()> {
 
 fn run() -> Result<()> {
     let mut replace_taskbar = false;
+    let mut restarted = false;
     for argument in std::env::args().skip(1) {
         match argument.as_str() {
             RESTORE_TASKBAR => {
@@ -127,11 +143,23 @@ fn run() -> Result<()> {
                 return Ok(());
             }
             REPLACE_TASKBAR => replace_taskbar = true,
+            RESTARTED => restarted = true,
             other => anyhow::bail!("unknown argument {other}"),
         }
     }
 
-    let Some(_instance) = platform::instance::acquire() else {
+    // A restarted shell waits for the old one to let go of the instance lock.
+    let mut instance = platform::instance::acquire();
+    if restarted {
+        for _ in 0..RESTART_WAIT_TRIES {
+            if instance.is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            instance = platform::instance::acquire();
+        }
+    }
+    let Some(_instance) = instance else {
         // Starting the shell again, from its shortcut or a pinned icon, opens
         // the settings of the one that runs.
         let asked = platform::instance::request_open();
